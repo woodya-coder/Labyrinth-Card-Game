@@ -1,0 +1,40 @@
+{
+  "rules": {
+    "rooms": {
+      "$roomId": {
+        "hostUid": {
+          ".read": "auth != null && data.val() == auth.uid",
+          ".write": "auth != null && !data.exists() && newData.val() == auth.uid"
+        },
+        "public": {
+          ".read": "auth != null && (root.child('rooms').child($roomId).child('hostUid').val() == auth.uid || root.child('rooms').child($roomId).child('members').child(auth.uid).exists())",
+          ".write": "auth != null && root.child('rooms').child($roomId).child('hostUid').val() == auth.uid"
+        },
+        "members": {
+          ".read": "auth != null && root.child('rooms').child($roomId).child('hostUid').val() == auth.uid",
+          "$uid": {
+            ".read": "auth != null && (auth.uid == $uid || root.child('rooms').child($roomId).child('hostUid').val() == auth.uid)",
+            ".write": "auth != null && root.child('rooms').child($roomId).child('hostUid').val() == auth.uid",
+            ".validate": "newData.hasChildren(['name']) && newData.child('name').isString() && newData.child('name').val().length <= 40"
+          }
+        },
+        "requests": {
+          "$uid": {
+            ".read": "auth != null && (auth.uid == $uid || root.child('rooms').child($roomId).child('hostUid').val() == auth.uid)",
+            ".write": "auth != null && (root.child('rooms').child($roomId).child('hostUid').val() == auth.uid || (auth.uid == $uid && !data.exists() && root.child('rooms').child($roomId).child('public').exists()))",
+            ".validate": "newData.hasChildren(['name']) && newData.child('name').isString() && newData.child('name').val().length <= 40"
+          }
+        },
+        "commands": {
+          ".read": "auth != null && root.child('rooms').child($roomId).child('hostUid').val() == auth.uid",
+          "$uid": {
+            ".write": "auth != null && (root.child('rooms').child($roomId).child('hostUid').val() == auth.uid || (auth.uid == $uid && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()))",
+            "$commandId": {
+              ".validate": "newData.hasChildren(['type']) && newData.child('type').isString() && newData.child('type').val().length <= 32"
+            }
+          }
+        }
+      }
+    }
+  }
+}

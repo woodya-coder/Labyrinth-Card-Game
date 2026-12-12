@@ -1,0 +1,25 @@
+# Labyrinth Card Game
+
+A standalone web project for running the D&D labyrinth card game. This repository is separate from the character-sheet project and is intended to be deployable as its own GitHub Pages site.
+
+## Current prototype
+
+The local game supports setting the labyrinth DC and escape goal, adding party members, and entering initiative totals and STR, DEX, INT, WIS, and CHA modifiers. Initiative totals set turn order. The party size is derived from the roster, and at least two players are required. Standard mode randomly makes actions available up to the party size (maximum five); the fewer-actions option reduces that by one. Unavailable actions are grayed out.
+
+The game now implements turn and round progression, the 15-card deck and three-card river, action rolls and effects, card cleanup, trap table and sample trap resolution, monster encounters, action refresh, escape by reaching the Right Path goal, and an event log. D&D combat is handled outside the app; the DM records whether the party defeated the monster. Either combat outcome returns to the maze, and a defeated monster removes one Monster card from the deck. Dice are rolled by the browser.
+
+Online rooms use a DM-authoritative browser: the shuffled deck remains in the DM's browser, while Firebase receives only the public game state and player action requests. Players request access using the invite link and character name, and the DM approves them against the party roster. The DM browser must remain open and connected for the game to progress; refreshing it loses the private deck and current state. Online play requires Firebase Anonymous Authentication and the rules in `database.rules.json`. The Firebase web configuration in `firebase.js` is public browser configuration, not a private key.
+
+The sample Enchanted Forest trap table is built in. Players choose an ability modifier for disarm checks; the poison trap rolls DEX saves and damage for the party, and the DM applies the reported damage in D&D. Waking a sleeping character uses the current player's turn and clears their remaining skipped turns. These can be adjusted as the table playtests the flow.
+
+## Run locally
+
+Open `index.html` in a modern browser. No build tools or packages are required.
+
+## Planned next steps
+
+1. Enable Firebase Anonymous Authentication and apply `database.rules.json` in the Firebase Realtime Database Rules tab.
+2. Deploy the site over HTTPS (for example, GitHub Pages) and test the online room across two browsers.
+3. Configure and test Firebase security rules before sharing the deployed page.
+
+Firebase's browser configuration is not a service-account credential. Never put service-account keys or other private credentials in this static site.

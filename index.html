@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#171a19">
+    <title>Labyrinth Card Game</title>
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <main class="page-shell">
+      <header class="masthead">
+        <p class="eyebrow">A Dungeons &amp; Dragons side game</p>
+        <h1>Labyrinth</h1>
+        <p class="intro">A card-driven maze for your party.</p>
+      </header>
+
+      <section id="join-panel" class="panel join-panel" aria-labelledby="join-title" hidden>
+        <p class="eyebrow">Join your party</p>
+        <h2 id="join-title">Join the labyrinth</h2>
+        <p class="notice">Enter the character name the DM added to the party roster. Your actions will be enabled on that character’s turns.</p>
+        <form id="join-form" class="join-form">
+          <label class="field">
+            <span>Character name</span>
+            <input id="join-name" type="text" maxlength="40" autocomplete="off" required>
+          </label>
+          <button class="button button-primary" type="submit">Join game</button>
+        </form>
+        <p id="online-status-join" class="online-status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="panel setup-panel" aria-labelledby="setup-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Dungeon Master</p>
+            <h2 id="setup-title">Prepare the maze</h2>
+          </div>
+          <span class="local-badge">Local play or online room</span>
+        </div>
+        <p class="notice">
+          Set up and play locally, or create an online room. In online play, keep
+          the DM browser open; it holds the hidden deck and processes player actions.
+        </p>
+        <p id="online-status-setup" class="online-status" role="status" aria-live="polite"></p>
+        <p class="notice online-setup-note">
+          To enable online rooms, turn on <strong>Anonymous</strong> sign-in under Firebase Authentication and publish the rules in <code>database.rules.json</code> to Realtime Database.
+        </p>
+
+        <form id="setup-form">
+          <div class="settings-grid">
+            <label class="field">
+              <span>Labyrinth DC</span>
+              <input id="maze-dc" name="maze-dc" type="number" min="1" max="40" value="13" required>
+            </label>
+            <label class="field">
+              <span>Right paths to escape</span>
+              <input id="victory-paths" name="victory-paths" type="number" min="1" max="99" value="5" required>
+            </label>
+          </div>
+          <div class="players-heading">
+            <div>
+              <h3>Party members</h3>
+              <p>Enter each character’s name and relevant ability modifiers.</p>
+            </div>
+            <div class="player-controls">
+              <span id="player-count" class="player-count" aria-live="polite">1 player configured</span>
+              <button class="button button-secondary" id="add-player" type="button">Add player</button>
+            </div>
+          </div>
+          <div id="players" class="players-list" aria-live="polite"></div>
+          <div class="action-settings">
+            <div>
+              <h3>Action availability</h3>
+              <p id="action-count-preview">2 actions available</p>
+            </div>
+            <button class="button button-secondary" id="hard-mode" type="button" aria-pressed="false">
+              Fewer actions: Off
+            </button>
+          </div>
+          <div class="start-buttons">
+            <button class="button button-secondary" id="open-local" data-mode="local" type="submit">Open local maze</button>
+            <button class="button button-primary" id="open-online" data-mode="online" type="submit">Start online &amp; create invite link</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="game-panel" class="panel game-panel" aria-labelledby="game-title" hidden>
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Game table</p>
+            <h2 id="game-title">The maze is ready</h2>
+          </div>
+          <button class="button button-secondary" id="edit-setup" type="button">Edit setup</button>
+        </div>
+        <div id="invite-panel" class="invite-panel" hidden>
+          <strong>Invite the party</strong>
+          <p>Share this link. Players join using the character name in your roster.</p>
+          <div class="invite-controls">
+            <input id="invite-link" type="url" readonly aria-label="Game invite link">
+            <button class="button button-secondary" id="copy-invite" type="button">Copy link</button>
+          </div>
+          <div id="pending-joins" class="pending-joins"></div>
+        </div>
+        <div id="game-summary" class="game-summary"></div>
+        <section class="turn-panel" aria-labelledby="turn-heading">
+          <div class="turn-topline">
+            <div>
+              <p class="eyebrow">Current turn</p>
+              <h3 id="turn-heading">Waiting to start</h3>
+            </div>
+            <span id="round-indicator" class="round-indicator"></span>
+          </div>
+          <p id="phase-instructions" class="phase-instructions" aria-live="polite"></p>
+          <div id="phase-tools" class="phase-tools"></div>
+        </section>
+
+        <div class="board-grid">
+          <section class="board-section deck-section" aria-labelledby="deck-heading">
+            <div class="board-section-heading">
+              <h3 id="deck-heading">Deck &amp; discard</h3>
+              <span id="deck-count" class="counter"></span>
+            </div>
+            <div id="deck-preview" class="deck-preview"></div>
+          </section>
+          <section class="board-section river-section" aria-labelledby="river-heading">
+            <div class="board-section-heading">
+              <h3 id="river-heading">The river</h3>
+              <span id="river-count" class="counter"></span>
+            </div>
+            <div id="river-cards" class="river-cards"></div>
+          </section>
+        </div>
+
+        <section class="actions-section" aria-labelledby="actions-heading">
+          <div class="actions-heading">
+            <div>
+              <h3 id="actions-heading">Party actions</h3>
+              <p>Roll with a click. A failed check still uses that action.</p>
+            </div>
+          </div>
+          <div id="action-list" class="action-list"></div>
+        </section>
+
+        <section class="history-section" aria-labelledby="history-heading">
+          <div class="board-section-heading">
+            <h3 id="history-heading">Maze log</h3>
+            <button class="button button-secondary button-small" id="new-maze" type="button">New maze</button>
+          </div>
+          <ol id="event-log" class="event-log" aria-live="polite"></ol>
+        </section>
+      </section>
+      <p class="footer-note">Online rooms sync the public board; the DM browser keeps the hidden deck and must stay connected.</p>
+    </main>
+  </body>
+</html>
