@@ -17,7 +17,7 @@ const actions = [
   {
     name: "Scout Ahead (DEX)",
     ability: "dex",
-    description: "Reveal the top card of the deck and one card in the river. The deck card stays on top; choose from the river as usual."
+    description: "Reveal the top card of the deck and one card at The Crossroads. The deck card stays on top; choose from The Crossroads as usual."
   },
   {
     name: "It's Elementary! (INT)",
@@ -27,18 +27,18 @@ const actions = [
   {
     name: "Careful Consideration (WIS)",
     ability: "wis",
-    description: "Reveal 2 cards in the river this turn and choose one."
+    description: "Reveal 2 cards at The Crossroads this turn and choose one."
   },
   {
     name: "Boost Moral (CHA)",
     ability: "cha",
-    description: "Remove a Dead End from the river. Draw a replacement card face down."
+    description: "Remove a Dead End from The Crossroads. Draw a replacement card face down."
   }
 ];
 
 const cardInfo = {
   path: { name: "Right Path", description: "The party moves closer to finding the exit." },
-  deadEnd: { name: "Dead End", description: "This stays in the river and takes up a space." },
+  deadEnd: { name: "Dead End", description: "This stays at The Crossroads and takes up a space." },
   monster: { name: "Monster", description: "The stalking monster draws closer." },
   trap: { name: "Trap", description: "The active player may try to disarm it." }
 };
@@ -47,7 +47,7 @@ const trapInfo = {
   slowing: {
     name: "Slowing Trap",
     dc: (mazeDc) => mazeDc - 1,
-    effect: "On a failed disarm, add a Dead End to the river after it clears."
+    effect: "On a failed disarm, add a Dead End to The Crossroads after it clears."
   },
   poison: {
     name: "Poison Dart Trap",
@@ -84,6 +84,7 @@ let handledCommands = new Set();
 let commandQueue = Promise.resolve();
 let publicWriteQueue = Promise.resolve();
 let roomUnsubscribers = [];
+let celebrationTimer = null;
 
 function clearRoomSubscriptions() {
   for (const unsubscribe of roomUnsubscribers) unsubscribe();
@@ -108,6 +109,35 @@ function showOnlineStatus(message, isError = false) {
     element.textContent = message;
     element.classList.toggle("error", isError);
   }
+}
+
+function showPlayerIdentity(name) {
+  document.querySelector("#player-identity-name").textContent = name;
+  document.querySelector("#player-identity").hidden = false;
+}
+
+function celebrateRightPath() {
+  const overlay = document.querySelector("#celebration-overlay");
+  const confetti = document.querySelector("#confetti");
+  const message = document.querySelector("#celebration-message");
+  const colors = ["#f3c969", "#f7f1df", "#88c7a2", "#e98663", "#a99be8"];
+  confetti.replaceChildren();
+  for (let index = 0; index < 36; index += 1) {
+    const piece = document.createElement("span");
+    piece.className = "confetti-piece";
+    piece.style.setProperty("--drift-x", `${randomInt(-210, 210)}px`);
+    piece.style.setProperty("--drift-y", `${randomInt(100, 300)}px`);
+    piece.style.setProperty("--spin", `${randomInt(-540, 540)}deg`);
+    piece.style.setProperty("--delay", `${randomInt(0, 180)}ms`);
+    piece.style.setProperty("--confetti-color", colors[index % colors.length]);
+    confetti.append(piece);
+  }
+  message.textContent = `${currentPlayer().name} found a Right Path!`;
+  overlay.hidden = false;
+  clearTimeout(celebrationTimer);
+  celebrationTimer = window.setTimeout(() => {
+    overlay.hidden = true;
+  }, 1900);
 }
 
 function describeFirebaseError(error) {
@@ -432,6 +462,7 @@ function receivePublicGameState(snapshot) {
   if (!state || state.status === "setting-up" || isOnlineHost()) return;
 
   selectedActions = new Set(state.selectedActions ?? []);
+  const previousRightPaths = game?.rightPaths;
   game = {
     ...state,
     isRemoteView: true,
@@ -446,6 +477,9 @@ function receivePublicGameState(snapshot) {
     pendingCards: state.pendingCards ?? [],
     log: state.log ?? []
   };
+  if (previousRightPaths !== undefined && game.rightPaths > previousRightPaths) {
+    celebrateRightPath();
+  }
   document.querySelector(".setup-panel").hidden = true;
   document.querySelector("#join-panel").hidden = true;
   gamePanel.hidden = false;
@@ -646,6 +680,7 @@ async function joinOnlineRoom(event) {
     }
     if (!existingRequest) await set(requestRef, { name });
     onlineSession = { role: "pending", roomId, uid: user.uid, name };
+    showPlayerIdentity(name);
     showOnlineStatus("Join request sent. Waiting for the DM to approve you...");
     roomUnsubscribers.push(onValue(memberRef, (snapshot) => {
       const membership = snapshot.val();
@@ -662,6 +697,7 @@ function beginGuestSession(roomId, uid, name) {
   if (isOnlineGuest() && onlineSession.roomId === roomId) return;
   clearRoomSubscriptions();
   onlineSession = { role: "guest", roomId, uid, name };
+  showPlayerIdentity(name);
   showOnlineStatus(`Joined as ${name}. Waiting for the game board...`);
   roomUnsubscribers.push(onValue(ref(database, `rooms/${roomId}/public`), receivePublicGameState, (error) => {
     showOnlineStatus(`Could not load the game: ${describeFirebaseError(error)}`, true);
@@ -708,8 +744,8 @@ function renderTurn() {
   switch (game.phase) {
     case "action":
       instructions.textContent = game.turnActionUsed
-        ? "Your action is resolved. Choose a river card to reveal and resolve."
-        : "Optionally click an available action to roll. You may also skip your action and choose a river card.";
+        ? "Your action is resolved. Choose a card at The Crossroads to reveal and resolve."
+        : "Optionally click an available action to roll. You may also skip your action and choose a card at The Crossroads.";
       if (!game.turnActionUsed) {
         addToolButton(tools, "Skip action and choose a card", "button-secondary",
           () => isOnlineGuest() ? sendPlayerCommand({ type: "skip" }) : skipAction());
@@ -717,19 +753,19 @@ function renderTurn() {
       renderWakeOptions(tools);
       break;
     case "choose":
-      instructions.textContent = "Choose one card from the river. Its effect will resolve, then the other non-Dead End cards are discarded.";
+      instructions.textContent = "Choose one card at The Crossroads. Its effect will resolve, then the other non-Dead End cards are discarded.";
       break;
     case "scout":
       instructions.textContent = game.knownTopCard
-        ? `Scout Ahead: the next card in the deck is ${cardInfo[game.knownTopCard].name}. It stays on top. Choose one river card to reveal.`
-        : "Scout Ahead: there is no deck card to preview. Choose one river card to reveal.";
+        ? `Scout Ahead: the next card in the deck is ${cardInfo[game.knownTopCard].name}. It stays on top. Choose one card at The Crossroads to reveal.`
+        : "Scout Ahead: there is no deck card to preview. Choose one card at The Crossroads to reveal.";
       break;
     case "elementary":
       instructions.textContent = `It's Elementary!: choose one of these ${game.pendingCards.length} cards to put on the bottom of the deck. The others will be shuffled onto the top.`;
       renderElementaryChoices(tools);
       break;
     case "carefulReveal":
-      instructions.textContent = `Careful Consideration: select 2 river cards to reveal (${game.selectedRiverIds.size}/2 selected). Then choose from those revealed cards.`;
+      instructions.textContent = `Careful Consideration: select 2 cards at The Crossroads to reveal (${game.selectedRiverIds.size}/2 selected). Then choose from those revealed cards.`;
       addToolButton(tools, "Reveal selected cards", "button-primary",
         () => isOnlineGuest() ? sendPlayerCommand({ type: "careful-confirm" }) : revealCarefulCards(),
         game.selectedRiverIds.size !== 2);
@@ -909,7 +945,7 @@ function renderRiver() {
   if (game.river.length === 0) {
     const empty = document.createElement("p");
     empty.className = "card-description";
-    empty.textContent = "The river is empty.";
+    empty.textContent = "The Crossroads are empty.";
     river.append(empty);
     return;
   }
@@ -934,11 +970,15 @@ function renderRiver() {
       type.textContent = card.type === "deadEnd" ? "Persistent dead end" : "Revealed";
       description.textContent = cardInfo[card.type].description;
     } else {
-      name.textContent = "Face-down card";
-      type.textContent = "Unknown";
-      description.textContent = "Click to reveal";
+      button.setAttribute("aria-label", "Face-down card at The Crossroads. Select to reveal.");
+      const cardBack = document.createElement("img");
+      cardBack.className = "card-back-image";
+      cardBack.src = new URL("./assets/labyrinth-card-back.jpg", import.meta.url).href;
+      cardBack.alt = "";
+      cardBack.draggable = false;
+      button.append(cardBack);
     }
-    button.append(type, name, description);
+    if (card.faceUp) button.append(type, name, description);
     button.addEventListener("click", () => handleRiverSelection(card));
     river.append(button);
   }
@@ -961,7 +1001,7 @@ function handleRiverSelection(card) {
   }
   if (game.phase === "scout") {
     card.faceUp = true;
-    logEvent(`${currentPlayer().name} scouts and reveals a ${cardInfo[card.type].name} in the river.`);
+    logEvent(`${currentPlayer().name} scouts and reveals a ${cardInfo[card.type].name} at The Crossroads.`);
     game.phase = "choose";
     renderGame();
     return;
@@ -1135,7 +1175,7 @@ function boostMorale() {
   const replacement = drawCard();
   if (replacement) {
     game.river.push({ ...replacement, faceUp: false });
-    logEvent("A replacement card is placed face down in the river.");
+    logEvent("A replacement card is placed face down at The Crossroads.");
   } else {
     logEvent("There are no cards available to replace it.");
   }
@@ -1153,6 +1193,7 @@ function resolveRiverCard(card) {
 
   if (card.type === "path") {
     game.rightPaths += 1;
+    celebrateRightPath();
     logEvent(`The party has found ${game.rightPaths} of ${game.pathGoal} Right Paths.`);
   } else if (card.type === "monster") {
     game.monsterProgress += 1;
@@ -1211,7 +1252,7 @@ function applyTrapFailure() {
   const trap = game.pendingTrap;
   if (trap.key === "slowing") {
     game.pendingDeadEnds += 1;
-    logEvent("A Dead End is queued for the river after cleanup.");
+    logEvent("A Dead End is queued for The Crossroads after cleanup.");
     game.pendingTrap = null;
     completeResolvedCard();
   } else if (trap.key === "poison") {
@@ -1268,7 +1309,7 @@ function cleanupRiver() {
   if (game.river.length >= 3 && game.river.every((card) => card.type === "deadEnd")) {
     game.river = [];
     game.discard.push(createCard("monster"));
-    logEvent("Dead Ends filled the river. They are removed, and an extra Monster is added to the discard pile.");
+    logEvent("Dead Ends filled The Crossroads. They are removed, and an extra Monster is added to the discard pile.");
   }
 }
 

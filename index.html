@@ -10,6 +10,10 @@
   </head>
   <body>
     <main class="page-shell">
+      <div id="player-identity" class="player-identity" hidden>
+        <span>Playing as</span>
+        <strong id="player-identity-name"></strong>
+      </div>
       <header class="masthead">
         <p class="eyebrow">A Dungeons &amp; Dragons side game</p>
         <h1>Labyrinth</h1>
@@ -125,7 +129,7 @@
           </section>
           <section class="board-section river-section" aria-labelledby="river-heading">
             <div class="board-section-heading">
-              <h3 id="river-heading">The river</h3>
+              <h3 id="river-heading">The Crossroads</h3>
               <span id="river-count" class="counter"></span>
             </div>
             <div id="river-cards" class="river-cards"></div>
@@ -152,5 +156,9 @@
       </section>
       <p class="footer-note">Online rooms sync the public board; the DM browser keeps the hidden deck and must stay connected.</p>
     </main>
+    <div id="celebration-overlay" class="celebration-overlay" hidden>
+      <p id="celebration-message" class="celebration-message" role="status" aria-live="polite"></p>
+      <div id="confetti" class="confetti" aria-hidden="true"></div>
+    </div>
   </body>
 </html>
