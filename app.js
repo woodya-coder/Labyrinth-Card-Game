@@ -82,6 +82,7 @@ let onlineMembers = {};
 let onlineRequests = {};
 let handledCommands = new Set();
 let commandQueue = Promise.resolve();
+let approvalQueue = Promise.resolve();
 let publicWriteQueue = Promise.resolve();
 let roomUnsubscribers = [];
 let celebrationTimer = null;
@@ -269,19 +270,19 @@ function updatePlayerCount() {
     `${count} ${count === 1 ? "player" : "players"} configured`;
 }
 
-function getAvailableActionCount() {
-  const count = Math.min(playersElement.children.length, actions.length);
+function getAvailableActionCount(playerCount = playersElement.children.length) {
+  const count = Math.min(playerCount, actions.length);
   return hardMode ? Math.max(1, count - 1) : count;
 }
 
-function updateActionCountPreview() {
-  const count = getAvailableActionCount();
+function updateActionCountPreview(playerCount = playersElement.children.length) {
+  const count = getAvailableActionCount(playerCount);
   document.querySelector("#action-count-preview").textContent =
     `${count} ${count === 1 ? "action" : "actions"} available`;
 }
 
-function chooseAvailableActions() {
-  const chosen = shuffle(actions).slice(0, getAvailableActionCount());
+function chooseAvailableActionsForParty(partySize) {
+  const chosen = shuffle(actions).slice(0, getAvailableActionCount(partySize));
   selectedActions = new Set(chosen.map((action) => action.name));
 }
 
@@ -345,36 +346,61 @@ function showInviteLink(roomId) {
 
 async function startMaze(event) {
   event.preventDefault();
-  if (!setupForm.reportValidity()) return;
-
   const wantsOnline = event.submitter?.dataset.mode === "online";
-  const players = [...playersElement.querySelectorAll(".player-row")].map((row) => ({
-    name: row.querySelector('[name="player-name"]').value.trim(),
-    initiative: Number(row.querySelector('[name="initiative"]').value),
-    modifiers: Object.fromEntries(abilityFields.map(([key]) => [
-      key,
-      Number(row.querySelector(`[name="${key}"]`).value)
-    ])),
-    sleepTurns: 0
-  })).sort((a, b) => b.initiative - a.initiative);
-
-  if (players.some((player) => !player.name)) return;
-  if (players.length < 2) {
-    playersElement.querySelector('[name="player-name"]').setCustomValidity("Add at least two players to start the maze.");
-    playersElement.querySelector('[name="player-name"]').reportValidity();
-    playersElement.querySelector('[name="player-name"]').setCustomValidity("");
+  const dcInput = document.querySelector("#maze-dc");
+  const pathGoalInput = document.querySelector("#victory-paths");
+  const partySizeInput = document.querySelector("#online-party-size");
+  if (wantsOnline) {
+    if (![dcInput, pathGoalInput].every((input) => input.reportValidity())) return;
+    if (!partySizeInput.value) {
+      partySizeInput.setCustomValidity("Set how many players are expected.");
+      partySizeInput.reportValidity();
+      partySizeInput.setCustomValidity("");
+      return;
+    }
+    if (!partySizeInput.reportValidity()) return;
+  } else if (![dcInput, pathGoalInput, ...playersElement.querySelectorAll("input")]
+    .every((input) => input.reportValidity())) {
     return;
   }
-  const distinctNames = new Set(players.map((player) => player.name.toLocaleLowerCase()));
-  if (distinctNames.size !== players.length) {
-    const duplicate = [...playersElement.querySelectorAll('[name="player-name"]')]
-      .find((input, index, inputs) => inputs.findIndex(
-        (candidate) => candidate.value.trim().toLocaleLowerCase() === input.value.trim().toLocaleLowerCase()
-      ) !== index);
-    duplicate?.setCustomValidity("Character names must be unique for online turn controls.");
-    duplicate?.reportValidity();
-    duplicate?.setCustomValidity("");
-    return;
+
+  let players = [];
+  if (!wantsOnline) {
+    players = [...playersElement.querySelectorAll(".player-row")].map((row) => ({
+      name: row.querySelector('[name="player-name"]').value.trim(),
+      initiative: Number(row.querySelector('[name="initiative"]').value),
+      modifiers: Object.fromEntries(abilityFields.map(([key]) => [
+        key,
+        Number(row.querySelector(`[name="${key}"]`).value)
+      ])),
+      sleepTurns: 0
+    })).sort((a, b) => b.initiative - a.initiative);
+
+    if (players.some((player) => !player.name)) {
+      const emptyName = [...playersElement.querySelectorAll('[name="player-name"]')]
+        .find((input) => !input.value.trim());
+      emptyName?.setCustomValidity("Enter a character name for every party member.");
+      emptyName?.reportValidity();
+      emptyName?.setCustomValidity("");
+      return;
+    }
+    if (players.length < 2) {
+      playersElement.querySelector('[name="player-name"]').setCustomValidity("Add at least two players to start the maze.");
+      playersElement.querySelector('[name="player-name"]').reportValidity();
+      playersElement.querySelector('[name="player-name"]').setCustomValidity("");
+      return;
+    }
+    const distinctNames = new Set(players.map((player) => player.name.toLocaleLowerCase()));
+    if (distinctNames.size !== players.length) {
+      const duplicate = [...playersElement.querySelectorAll('[name="player-name"]')]
+        .find((input, index, inputs) => inputs.findIndex(
+          (candidate) => candidate.value.trim().toLocaleLowerCase() === input.value.trim().toLocaleLowerCase()
+        ) !== index);
+      duplicate?.setCustomValidity("Character names must be unique for online turn controls.");
+      duplicate?.reportValidity();
+      duplicate?.setCustomValidity("");
+      return;
+    }
   }
 
   if (wantsOnline) {
@@ -396,24 +422,26 @@ async function startMaze(event) {
     window.history.replaceState(null, "", url.href);
   }
 
-  const dc = Number(document.querySelector("#maze-dc").value);
-  const pathGoal = Number(document.querySelector("#victory-paths").value);
-  chooseAvailableActions();
+  const dc = Number(dcInput.value);
+  const pathGoal = Number(pathGoalInput.value);
+  const partySize = wantsOnline ? Number(partySizeInput.value) : players.length;
+  chooseAvailableActionsForParty(partySize);
   nextCardId = 1;
   game = {
     dc,
     pathGoal,
+    partySize,
     players,
-    round: 1,
+    round: wantsOnline ? 0 : 1,
     playerIndex: 0,
-    deck: makeDeck(),
+    deck: wantsOnline ? [] : makeDeck(),
     discard: [],
     river: [],
     knownTopCard: null,
     rightPaths: 0,
     monsterProgress: 0,
     usedActions: new Set(),
-    phase: "action",
+    phase: wantsOnline ? "lobby" : "action",
     turnActionUsed: false,
     pendingTrap: null,
     pendingCards: [],
@@ -424,6 +452,19 @@ async function startMaze(event) {
     finished: false,
     log: []
   };
+
+  if (isOnlineHost()) {
+    try {
+      await set(
+        ref(database, `rooms/${onlineSession.roomId}/public`),
+        getPublicGameState()
+      );
+    } catch (error) {
+      onlineSession = null;
+      showOnlineStatus(`Could not open the online lobby: ${describeFirebaseError(error)}`, true);
+      return;
+    }
+  }
 
   document.querySelector(".setup-panel").hidden = true;
   gamePanel.hidden = false;
@@ -436,8 +477,10 @@ async function startMaze(event) {
   } else {
     document.querySelector("#invite-panel").hidden = true;
   }
-  fillRiver();
-  logEvent(`The maze begins. ${currentPlayer().name} has the first turn.`);
+  if (!wantsOnline) {
+    fillRiver();
+    logEvent(`The maze begins. ${currentPlayer().name} has the first turn.`);
+  }
   renderGame();
   gamePanel.scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -458,8 +501,10 @@ function logEvent(message) {
 
 function getPublicGameState() {
   return {
+    status: game.phase === "lobby" ? "lobby" : "playing",
     dc: game.dc,
     pathGoal: game.pathGoal,
+    partySize: game.partySize,
     players: game.players.map((player) => ({
       name: player.name,
       initiative: player.initiative,
@@ -537,7 +582,8 @@ function receivePublicGameState(snapshot) {
       && newReveal?.type === "path") {
     celebrateRightPath(newReveal.playerName);
   }
-  if (newReveal) showCardPopup(newReveal.type);
+  const winningPath = newReveal?.type === "path" && game.finished;
+  if (newReveal && !winningPath) showCardPopup(newReveal.type);
   if (!wasFinished && game.finished) showCardPopup("win");
   document.querySelector(".setup-panel").hidden = true;
   document.querySelector("#join-panel").hidden = true;
@@ -573,7 +619,8 @@ function subscribeToRoomRequests() {
 function renderPendingJoins() {
   const pending = document.querySelector("#pending-joins");
   pending.replaceChildren();
-  const requests = Object.entries(onlineRequests);
+  const requests = Object.entries(onlineRequests)
+    .filter(([uid]) => !onlineMembers[uid]);
   if (requests.length === 0) return;
 
   const heading = document.createElement("h3");
@@ -582,32 +629,65 @@ function renderPendingJoins() {
   for (const [uid, request] of requests) {
     const row = document.createElement("div");
     row.className = "pending-join";
-    const name = document.createElement("span");
-    name.textContent = request.name;
+    const details = document.createElement("span");
+    const modifiers = abilityFields.map(([key, label]) =>
+      `${label} ${request.modifiers?.[key] >= 0 ? "+" : ""}${request.modifiers?.[key]}`
+    ).join(" · ");
+    details.textContent = `${request.name} · Initiative ${request.initiative} · ${modifiers}`;
     const approve = document.createElement("button");
     approve.type = "button";
     approve.className = "button button-secondary button-small";
     approve.textContent = "Approve";
+    approve.disabled = game.phase !== "lobby" || game.players.length >= game.partySize
+      || !makePlayerFromJoinRequest(request);
     approve.addEventListener("click", () => {
-      void approveJoinRequest(uid, request.name);
+      approve.disabled = true;
+      approvalQueue = approvalQueue.then(() => approveJoinRequest(uid, request))
+        .catch((error) => {
+          showOnlineStatus(`Could not approve ${request.name}: ${describeFirebaseError(error)}`, true);
+        });
     });
-    row.append(name, approve);
+    row.append(details, approve);
     pending.append(row);
   }
 }
 
-async function approveJoinRequest(uid, name) {
-  const matchingPlayers = game.players.filter(
-    (player) => player.name.toLocaleLowerCase() === name.toLocaleLowerCase()
-  );
+function makePlayerFromJoinRequest(request) {
+  const name = typeof request?.name === "string" ? request.name.trim() : "";
+  const modifiers = request?.modifiers;
+  if (!name || name.length > 40 || !Number.isInteger(request.initiative)
+      || request.initiative < -50 || request.initiative > 100) return null;
+  if (!modifiers || abilityFields.some(([key]) =>
+    !Number.isInteger(modifiers[key]) || modifiers[key] < -10 || modifiers[key] > 20
+  )) return null;
+  return {
+    name,
+    initiative: request.initiative,
+    modifiers: Object.fromEntries(abilityFields.map(([key]) => [key, modifiers[key]])),
+    sleepTurns: 0
+  };
+}
+
+async function approveJoinRequest(uid, request) {
+  const name = typeof request?.name === "string" ? request.name.trim() : "";
+  const player = makePlayerFromJoinRequest(request);
+  if (!player) {
+    showOnlineStatus(`Cannot approve this request: ${name || "player"} details are invalid.`, true);
+    return;
+  }
+  if (game.phase !== "lobby" || game.players.length >= game.partySize) {
+    showOnlineStatus("The party is already full or the maze has started.", true);
+    return;
+  }
   const alreadyJoined = Object.values(onlineMembers).some(
     (member) => member.name.toLocaleLowerCase() === name.toLocaleLowerCase()
   );
-  if (matchingPlayers.length !== 1 || alreadyJoined) {
+  const duplicateRequest = game.players.some(
+    (member) => member.name.toLocaleLowerCase() === name.toLocaleLowerCase()
+  );
+  if (duplicateRequest || alreadyJoined) {
     showOnlineStatus(
-      matchingPlayers.length !== 1
-        ? `Cannot approve ${name}: the name must match exactly one party member.`
-        : `${name} is already connected to this room.`,
+      `${name} is already connected to this room.`,
       true
     );
     return;
@@ -615,11 +695,49 @@ async function approveJoinRequest(uid, name) {
 
   try {
     await set(ref(database, `rooms/${onlineSession.roomId}/members/${uid}`), { name });
-    await remove(ref(database, `rooms/${onlineSession.roomId}/requests/${uid}`));
+    try {
+      await remove(ref(database, `rooms/${onlineSession.roomId}/requests/${uid}`));
+    } catch (error) {
+      await remove(ref(database, `rooms/${onlineSession.roomId}/members/${uid}`));
+      throw error;
+    }
+    onlineMembers[uid] = { name };
+    game.players.push(player);
+    if (game.players.length === game.partySize) {
+      startOnlineGame();
+    } else {
+      renderGame();
+    }
     showOnlineStatus(`${name} was approved.`);
   } catch (error) {
     showOnlineStatus(`Could not approve ${name}: ${describeFirebaseError(error)}`, true);
   }
+}
+
+function startOnlineGame() {
+  game.players.sort((a, b) => b.initiative - a.initiative);
+  game.round = 1;
+  game.playerIndex = 0;
+  game.deck = makeDeck();
+  game.discard = [];
+  game.river = [];
+  game.knownTopCard = null;
+  game.rightPaths = 0;
+  game.monsterProgress = 0;
+  game.usedActions = new Set();
+  game.phase = "action";
+  game.turnActionUsed = false;
+  game.pendingTrap = null;
+  game.pendingCards = [];
+  game.selectedRiverIds = new Set();
+  game.carefulRiverIds = new Set();
+  game.pendingDeadEnds = 0;
+  game.combatCard = null;
+  game.finished = false;
+  game.log = [];
+  fillRiver();
+  logEvent(`The maze begins. ${currentPlayer().name} has the first turn.`);
+  renderGame();
 }
 
 function subscribeToRoomCommands() {
@@ -712,8 +830,17 @@ async function joinOnlineRoom(event) {
   event.preventDefault();
   const roomId = new URLSearchParams(window.location.search).get("room");
   const name = document.querySelector("#join-name").value.trim();
-  if (!roomId || !/^[a-f0-9]{36}$/.test(roomId) || !name) {
-    showOnlineStatus("This invite link or character name is invalid.", true);
+  const form = document.querySelector("#join-form");
+  if (!form.reportValidity()) return;
+  const initiative = Number(document.querySelector("#join-initiative").value);
+  const modifiers = Object.fromEntries(abilityFields.map(([key]) => [
+    key,
+    Number(form.querySelector(`[name="join-${key}"]`).value)
+  ]));
+  if (!roomId || !/^[a-f0-9]{36}$/.test(roomId) || !name || name.length > 40
+      || !Number.isInteger(initiative)
+      || abilityFields.some(([key]) => !Number.isInteger(modifiers[key]))) {
+    showOnlineStatus("This invite link or character details are invalid.", true);
     return;
   }
 
@@ -732,12 +859,7 @@ async function joinOnlineRoom(event) {
     }
 
     const requestRef = ref(database, `rooms/${roomId}/requests/${user.uid}`);
-    const existingRequest = (await get(requestRef)).val();
-    if (existingRequest && existingRequest.name !== name) {
-      showOnlineStatus(`This browser already requested to join as ${existingRequest.name}.`, true);
-      return;
-    }
-    if (!existingRequest) await set(requestRef, { name });
+    await set(requestRef, { name, modifiers, initiative });
     onlineSession = { role: "pending", roomId, uid: user.uid, name };
     showPlayerIdentity(name);
     showOnlineStatus("Join request sent. Waiting for the DM to approve you...");
@@ -768,9 +890,12 @@ function renderSummary() {
   summary.replaceChildren();
   const chips = [
     `Labyrinth DC: ${game.dc}`,
+    game.phase === "lobby"
+      ? `Players: ${game.players.length}/${game.partySize}`
+      : `Party: ${game.players.length}`,
     `Right paths: ${game.rightPaths}/${game.pathGoal}`,
     `Monster threat: ${game.monsterProgress}/2`,
-    `Round: ${game.round}`
+    ...(game.phase === "lobby" ? [] : [`Round: ${game.round}`])
   ];
   for (const text of chips) {
     const chip = document.createElement("span");
@@ -789,6 +914,16 @@ function renderTurn() {
   if (game.finished) {
     heading.textContent = "Maze complete";
     instructions.textContent = game.finishMessage;
+    return;
+  }
+
+  if (game.phase === "lobby") {
+    heading.textContent = "Waiting for the party";
+    document.querySelector("#round-indicator").textContent =
+      `${game.players.length} of ${game.partySize} players approved`;
+    instructions.textContent = isOnlineHost()
+      ? "Approve players from the invite panel. The maze will begin when the party is complete."
+      : `The DM is assembling the party. Waiting for ${game.partySize - game.players.length} more player(s).`;
     return;
   }
 
@@ -1134,6 +1269,8 @@ function renderLog() {
 function renderGame() {
   if (!game) return;
   if (isOnlineHost()) publishPublicGameState();
+  if (isOnlineHost()) renderPendingJoins();
+  gamePanel.classList.toggle("lobby-mode", game.phase === "lobby");
   document.querySelector("#new-maze").hidden = isOnlineGuest();
   renderSummary();
   renderTurn();
@@ -1262,7 +1399,7 @@ function resolveRiverCard(card) {
     game.rightPaths += 1;
     const playerName = currentPlayer().name;
     celebrateRightPath(playerName);
-    showCardPopup("path");
+    if (game.rightPaths < game.pathGoal) showCardPopup("path");
     logEvent(`The party has found ${game.rightPaths} of ${game.pathGoal} Right Paths.`);
   } else if (card.type === "monster") {
     game.monsterProgress += 1;
@@ -1457,6 +1594,9 @@ document.querySelector("#hard-mode").addEventListener("click", (event) => {
   event.currentTarget.textContent = `Fewer actions: ${hardMode ? "On" : "Off"}`;
   updateActionCountPreview();
 });
+document.querySelector("#online-party-size").addEventListener("input", (event) => {
+  updateActionCountPreview(Number(event.currentTarget.value));
+});
 document.querySelector("#edit-setup").addEventListener("click", () => {
   gamePanel.hidden = true;
   document.querySelector(".setup-panel").hidden = false;
@@ -1496,5 +1636,5 @@ renderActions();
 if (new URLSearchParams(window.location.search).has("room")) {
   document.querySelector("#join-panel").hidden = false;
   document.querySelector(".setup-panel").hidden = true;
-  showOnlineStatus("Enter the character name the DM configured for you.");
+  showOnlineStatus("Enter your character details to request to join.");
 }

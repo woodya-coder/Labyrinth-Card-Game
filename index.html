@@ -23,11 +23,37 @@
       <section id="join-panel" class="panel join-panel" aria-labelledby="join-title" hidden>
         <p class="eyebrow">Join your party</p>
         <h2 id="join-title">Join the labyrinth</h2>
-        <p class="notice">Enter the character name the DM added to the party roster. Your actions will be enabled on that character’s turns.</p>
+        <p class="notice">Enter your character details. The DM will approve your request, and your actions will be enabled on that character’s turns.</p>
         <form id="join-form" class="join-form">
           <label class="field">
             <span>Character name</span>
             <input id="join-name" type="text" maxlength="40" autocomplete="off" required>
+          </label>
+          <div class="join-modifiers" aria-label="Ability modifiers">
+            <label class="modifier-field">
+              <span>STR</span>
+              <input name="join-str" type="number" min="-10" max="20" step="1" value="0" aria-label="STR modifier">
+            </label>
+            <label class="modifier-field">
+              <span>DEX</span>
+              <input name="join-dex" type="number" min="-10" max="20" step="1" value="0" aria-label="DEX modifier">
+            </label>
+            <label class="modifier-field">
+              <span>INT</span>
+              <input name="join-int" type="number" min="-10" max="20" step="1" value="0" aria-label="INT modifier">
+            </label>
+            <label class="modifier-field">
+              <span>WIS</span>
+              <input name="join-wis" type="number" min="-10" max="20" step="1" value="0" aria-label="WIS modifier">
+            </label>
+            <label class="modifier-field">
+              <span>CHA</span>
+              <input name="join-cha" type="number" min="-10" max="20" step="1" value="0" aria-label="CHA modifier">
+            </label>
+          </div>
+          <label class="field join-initiative-field">
+            <span>Initiative total</span>
+            <input id="join-initiative" type="number" min="-50" max="100" step="1" value="0" required>
           </label>
           <button class="button button-primary" type="submit">Join game</button>
         </form>
@@ -51,7 +77,7 @@
           To enable online rooms, turn on <strong>Anonymous</strong> sign-in under Firebase Authentication and publish the rules in <code>database.rules.json</code> to Realtime Database.
         </p>
 
-        <form id="setup-form">
+        <form id="setup-form" novalidate>
           <div class="settings-grid">
             <label class="field">
               <span>Labyrinth DC</span>
@@ -62,10 +88,18 @@
               <input id="victory-paths" name="victory-paths" type="number" min="1" max="99" value="5" required>
             </label>
           </div>
+          <section class="online-party-settings" aria-labelledby="online-party-heading">
+            <h3 id="online-party-heading">Online party</h3>
+            <p>Set how many players will join. Each player enters their own character name, modifiers, and initiative from the invite link.</p>
+            <label class="field">
+              <span>Players expected</span>
+              <input id="online-party-size" type="number" min="2" max="12" step="1" value="2">
+            </label>
+          </section>
           <div class="players-heading">
             <div>
               <h3>Party members</h3>
-              <p>Enter each character’s name and relevant ability modifiers.</p>
+              <p>Enter names and modifiers here for local games. Online players provide these details when they join.</p>
             </div>
             <div class="player-controls">
               <span id="player-count" class="player-count" aria-live="polite">1 player configured</span>
@@ -99,7 +133,7 @@
         </div>
         <div id="invite-panel" class="invite-panel" hidden>
           <strong>Invite the party</strong>
-          <p>Share this link. Players join using the character name in your roster.</p>
+          <p>Share this link with your party. Approve each player’s character details below.</p>
           <div class="invite-controls">
             <input id="invite-link" type="url" readonly aria-label="Game invite link">
             <button class="button button-secondary" id="copy-invite" type="button">Copy link</button>

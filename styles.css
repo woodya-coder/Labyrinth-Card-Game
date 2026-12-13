@@ -151,13 +151,54 @@ h3 {
 }
 
 .join-form {
-  display: flex;
-  align-items: flex-end;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 14px;
 }
 
-.join-form .field {
-  flex: 1;
+.join-form > .field:first-child,
+.join-form > button {
+  grid-column: 1 / -1;
+}
+
+.join-modifiers {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.join-initiative-field {
+  align-self: stretch;
+}
+
+.online-party-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(150px, 220px);
+  align-items: center;
+  gap: 8px 18px;
+  margin-bottom: 24px;
+  border: 1px solid #39413b;
+  border-radius: 8px;
+  padding: 14px;
+  background: #1d221f;
+}
+
+.online-party-settings h3,
+.online-party-settings p {
+  grid-column: 1;
+}
+
+.online-party-settings p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.online-party-settings .field {
+  grid-column: 2;
+  grid-row: 1 / span 2;
 }
 
 .online-status {
@@ -174,6 +215,12 @@ h3 {
 
 .online-status.error {
   color: var(--danger);
+}
+
+.lobby-mode .board-grid,
+.lobby-mode .actions-section,
+.lobby-mode .history-section {
+  display: none;
 }
 
 .online-setup-note {
@@ -219,13 +266,15 @@ h3 {
 
 .pending-join {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: 14px;
   margin-top: 8px;
 }
 
 .pending-join span {
   min-width: 0;
+  flex: 1;
   overflow-wrap: anywhere;
 }
 
@@ -883,6 +932,31 @@ button:focus-visible {
   .invite-controls {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .join-form {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .join-form > .field:first-child,
+  .join-form > button {
+    grid-column: 1;
+  }
+
+  .join-modifiers {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .online-party-settings {
+    grid-template-columns: 1fr;
+  }
+
+  .online-party-settings h3,
+  .online-party-settings p,
+  .online-party-settings .field {
+    grid-column: 1;
+    grid-row: auto;
   }
 
   .players-heading {
