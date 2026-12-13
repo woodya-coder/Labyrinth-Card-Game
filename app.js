@@ -85,6 +85,7 @@ let commandQueue = Promise.resolve();
 let publicWriteQueue = Promise.resolve();
 let roomUnsubscribers = [];
 let celebrationTimer = null;
+let queuedCardPopups = [];
 
 function clearRoomSubscriptions() {
   for (const unsubscribe of roomUnsubscribers) unsubscribe();
@@ -145,12 +146,17 @@ function showCardPopup(type) {
   const image = document.querySelector("#card-popup-image");
   const title = document.querySelector("#card-popup-title");
   const popupCards = {
-    path: { title: "Right Path found", src: "./assets/labyrinth-freedom.jpg" },
+    path: { title: "Right Path found", src: "./assets/labyrinth-right-path.jpg" },
+    win: { title: "You escaped the labyrinth!", src: "./assets/labyrinth-freedom.jpg" },
     trap: { title: "A trap!", src: "./assets/labyrinth-trap.jpg" },
     monster: { title: "A monster!", src: "./assets/labyrinth-monster.jpg" }
   };
   const card = popupCards[type];
   if (!card) return;
+  if (!popup.hidden) {
+    queuedCardPopups.push(type);
+    return;
+  }
   title.textContent = card.title;
   image.src = new URL(card.src, import.meta.url).href;
   image.alt = card.title;
@@ -159,7 +165,10 @@ function showCardPopup(type) {
 }
 
 function closeCardPopup() {
-  document.querySelector("#card-popup").hidden = true;
+  const popup = document.querySelector("#card-popup");
+  popup.hidden = true;
+  const nextPopup = queuedCardPopups.shift();
+  if (nextPopup) showCardPopup(nextPopup);
 }
 
 function getNewReveal(log, previousLog = []) {
@@ -504,6 +513,7 @@ function receivePublicGameState(snapshot) {
   const hasPreviousGameState = game !== null;
   const previousLog = game?.log ?? [];
   const previousRightPaths = game?.rightPaths;
+  const wasFinished = game?.finished ?? false;
   game = {
     ...state,
     isRemoteView: true,
@@ -528,6 +538,7 @@ function receivePublicGameState(snapshot) {
     celebrateRightPath(newReveal.playerName);
   }
   if (newReveal) showCardPopup(newReveal.type);
+  if (!wasFinished && game.finished) showCardPopup("win");
   document.querySelector(".setup-panel").hidden = true;
   document.querySelector("#join-panel").hidden = true;
   gamePanel.hidden = false;
@@ -1435,6 +1446,7 @@ function finishGame(message) {
   game.phase = "finished";
   game.finishMessage = message;
   logEvent(message);
+  showCardPopup("win");
 }
 
 document.querySelector("#add-player").addEventListener("click", () => addPlayer());
