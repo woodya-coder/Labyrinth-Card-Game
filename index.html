@@ -149,7 +149,7 @@
         <section class="history-section" aria-labelledby="history-heading">
           <div class="board-section-heading">
             <h3 id="history-heading">Maze log</h3>
-            <button class="button button-secondary button-small" id="new-maze" type="button">New maze</button>
+            <button class="button button-secondary button-small" id="new-maze" type="button">New Maze</button>
           </div>
           <ol id="event-log" class="event-log" aria-live="polite"></ol>
         </section>
@@ -159,6 +159,13 @@
     <div id="celebration-overlay" class="celebration-overlay" hidden>
       <p id="celebration-message" class="celebration-message" role="status" aria-live="polite"></p>
       <div id="confetti" class="confetti" aria-hidden="true"></div>
+    </div>
+    <div id="card-popup" class="card-popup" hidden>
+      <div class="card-popup-content" role="dialog" aria-modal="true" aria-labelledby="card-popup-title">
+        <button id="card-popup-close" class="card-popup-close" type="button" aria-label="Close card image">×</button>
+        <h2 id="card-popup-title" class="visually-hidden"></h2>
+        <img id="card-popup-image" alt="">
+      </div>
     </div>
   </body>
 </html>

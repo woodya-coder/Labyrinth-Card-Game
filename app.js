@@ -116,7 +116,7 @@ function showPlayerIdentity(name) {
   document.querySelector("#player-identity").hidden = false;
 }
 
-function celebrateRightPath() {
+function celebrateRightPath(playerName) {
   const overlay = document.querySelector("#celebration-overlay");
   const confetti = document.querySelector("#confetti");
   const message = document.querySelector("#celebration-message");
@@ -132,12 +132,47 @@ function celebrateRightPath() {
     piece.style.setProperty("--confetti-color", colors[index % colors.length]);
     confetti.append(piece);
   }
-  message.textContent = `${currentPlayer().name} found a Right Path!`;
+  message.textContent = `${playerName} found a Right Path!`;
   overlay.hidden = false;
   clearTimeout(celebrationTimer);
   celebrationTimer = window.setTimeout(() => {
     overlay.hidden = true;
   }, 1900);
+}
+
+function showCardPopup(type) {
+  const popup = document.querySelector("#card-popup");
+  const image = document.querySelector("#card-popup-image");
+  const title = document.querySelector("#card-popup-title");
+  const popupCards = {
+    path: { title: "Right Path found", src: "./assets/labyrinth-freedom.jpg" },
+    trap: { title: "A trap!", src: "./assets/labyrinth-trap.jpg" },
+    monster: { title: "A monster!", src: "./assets/labyrinth-monster.jpg" }
+  };
+  const card = popupCards[type];
+  if (!card) return;
+  title.textContent = card.title;
+  image.src = new URL(card.src, import.meta.url).href;
+  image.alt = card.title;
+  popup.hidden = false;
+  document.querySelector("#card-popup-close").focus();
+}
+
+function closeCardPopup() {
+  document.querySelector("#card-popup").hidden = true;
+}
+
+function getNewReveal(log, previousLog = []) {
+  const previousEntries = new Set(previousLog);
+  const reveal = log.find((entry) => !previousEntries.has(entry)
+    && / reveals (Right Path|Trap|Monster)\.$/.test(entry));
+  if (!reveal) return null;
+  const match = reveal.match(/: (.+) reveals (Right Path|Trap|Monster)\.$/);
+  if (!match) return null;
+  return {
+    playerName: match[1],
+    type: { "Right Path": "path", Trap: "trap", Monster: "monster" }[match[2]]
+  };
 }
 
 function describeFirebaseError(error) {
@@ -466,6 +501,8 @@ function receivePublicGameState(snapshot) {
   if (!state || state.status === "setting-up" || isOnlineHost()) return;
 
   selectedActions = new Set(state.selectedActions ?? []);
+  const hasPreviousGameState = game !== null;
+  const previousLog = game?.log ?? [];
   const previousRightPaths = game?.rightPaths;
   game = {
     ...state,
@@ -484,9 +521,13 @@ function receivePublicGameState(snapshot) {
     pendingCards: state.pendingCards ?? [],
     log: state.log ?? []
   };
-  if (previousRightPaths !== undefined && game.rightPaths > previousRightPaths) {
-    celebrateRightPath();
+  const newReveal = hasPreviousGameState ? getNewReveal(game.log, previousLog) : null;
+  if (previousRightPaths !== undefined
+      && game.rightPaths > previousRightPaths
+      && newReveal?.type === "path") {
+    celebrateRightPath(newReveal.playerName);
   }
+  if (newReveal) showCardPopup(newReveal.type);
   document.querySelector(".setup-panel").hidden = true;
   document.querySelector("#join-panel").hidden = true;
   gamePanel.hidden = false;
@@ -1082,6 +1123,7 @@ function renderLog() {
 function renderGame() {
   if (!game) return;
   if (isOnlineHost()) publishPublicGameState();
+  document.querySelector("#new-maze").hidden = isOnlineGuest();
   renderSummary();
   renderTurn();
   renderDeck();
@@ -1200,16 +1242,20 @@ function resolveRiverCard(card) {
   logEvent(`${currentPlayer().name} reveals ${cardInfo[card.type].name}.`);
 
   if (card.type === "trap") {
+    showCardPopup("trap");
     resolveTrapCard();
     return;
   }
 
   if (card.type === "path") {
     game.rightPaths += 1;
-    celebrateRightPath();
+    const playerName = currentPlayer().name;
+    celebrateRightPath(playerName);
+    showCardPopup("path");
     logEvent(`The party has found ${game.rightPaths} of ${game.pathGoal} Right Paths.`);
   } else if (card.type === "monster") {
     game.monsterProgress += 1;
+    showCardPopup("monster");
     logEvent(`Monster threat rises to ${game.monsterProgress} of 2.`);
   }
 
@@ -1403,6 +1449,15 @@ document.querySelector("#edit-setup").addEventListener("click", () => {
   gamePanel.hidden = true;
   document.querySelector(".setup-panel").hidden = false;
   document.querySelector("#setup-title").focus();
+});
+document.querySelector("#card-popup-close").addEventListener("click", closeCardPopup);
+document.querySelector("#card-popup").addEventListener("click", (event) => {
+  if (event.target === event.currentTarget) closeCardPopup();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !document.querySelector("#card-popup").hidden) {
+    closeCardPopup();
+  }
 });
 document.querySelector("#new-maze").addEventListener("click", () => {
   game = null;
