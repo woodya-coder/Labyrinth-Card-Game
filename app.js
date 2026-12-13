@@ -269,7 +269,10 @@ function fillRiver() {
   while (game.river.length < 3) {
     const card = drawCard();
     if (!card) break;
-    game.river.push({ ...card, faceUp: false });
+    const occupiedSlots = new Set(game.river.map((riverCard) => riverCard.slot));
+    let slot = 0;
+    while (occupiedSlots.has(slot)) slot += 1;
+    game.river.push({ ...card, faceUp: false, slot });
   }
 }
 
@@ -424,7 +427,8 @@ function getPublicGameState() {
     river: game.river.map((card) => ({
       id: card.id,
       type: card.faceUp ? card.type : null,
-      faceUp: card.faceUp
+      faceUp: card.faceUp,
+      slot: card.slot
     })),
     deckCount: game.deck.length,
     discardCount: game.discard.length,
@@ -470,7 +474,10 @@ function receivePublicGameState(snapshot) {
     discard: [],
     deckCount: state.deckCount ?? 0,
     discardCount: state.discardCount ?? 0,
-    river: state.river ?? [],
+    river: (state.river ?? []).map((card, index) => ({
+      ...card,
+      slot: Number.isInteger(card.slot) ? card.slot : index
+    })),
     usedActions: new Set(state.usedActions ?? []),
     selectedRiverIds: new Set(state.selectedRiverIds ?? []),
     carefulRiverIds: new Set(state.carefulRiverIds ?? []),
@@ -950,10 +957,11 @@ function renderRiver() {
     return;
   }
 
-  for (const card of game.river) {
+  for (const card of [...game.river].sort((a, b) => a.slot - b.slot)) {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = `river-card${card.faceUp ? "" : " face-down"}${card.type === "deadEnd" && card.faceUp ? " dead-end" : ""}`;
+    button.style.gridColumn = String(card.slot + 1);
+    button.className = `river-card${card.faceUp ? " face-up" : " face-down"}${card.type === "deadEnd" && card.faceUp ? " dead-end" : ""}`;
     const canPick = canSelectRiverCard(card);
     button.disabled = !canPick;
     if (game.phase === "carefulReveal" && game.selectedRiverIds.has(card.id)) {
@@ -978,7 +986,12 @@ function renderRiver() {
       cardBack.draggable = false;
       button.append(cardBack);
     }
-    if (card.faceUp) button.append(type, name, description);
+    if (card.faceUp) {
+      const copy = document.createElement("span");
+      copy.className = "card-face-copy";
+      copy.append(type, name, description);
+      button.append(copy);
+    }
     button.addEventListener("click", () => handleRiverSelection(card));
     river.append(button);
   }
@@ -1174,7 +1187,7 @@ function boostMorale() {
   logEvent("A Dead End is removed from the game by Boost Moral.");
   const replacement = drawCard();
   if (replacement) {
-    game.river.push({ ...replacement, faceUp: false });
+    game.river.push({ ...replacement, faceUp: false, slot: removed.slot });
     logEvent("A replacement card is placed face down at The Crossroads.");
   } else {
     logEvent("There are no cards available to replace it.");
@@ -1294,15 +1307,17 @@ function completeResolvedCard() {
 }
 
 function cleanupRiver() {
-  const persistentDeadEnds = [];
-  for (const card of game.river) {
-    if (card.type === "deadEnd" && card.faceUp) persistentDeadEnds.push(card);
-    else game.discard.push(card);
-  }
-  game.river = persistentDeadEnds;
+  game.river = game.river.filter((card) => {
+    if (card.type === "deadEnd" && card.faceUp) return true;
+    game.discard.push(card);
+    return false;
+  });
 
   while (game.pendingDeadEnds > 0) {
-    game.river.push({ ...createCard("deadEnd"), faceUp: true });
+    const occupiedSlots = new Set(game.river.map((card) => card.slot));
+    let slot = 0;
+    while (occupiedSlots.has(slot)) slot += 1;
+    game.river.push({ ...createCard("deadEnd"), faceUp: true, slot });
     game.pendingDeadEnds -= 1;
   }
 
