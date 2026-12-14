@@ -152,24 +152,40 @@ h3 {
 
 .join-form {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: end;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
-.join-form > .field:first-child,
 .join-form > button {
-  grid-column: 1 / -1;
+  justify-self: start;
 }
 
-.join-modifiers {
+.join-stat-row {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
 }
 
 .join-initiative-field {
   align-self: stretch;
+}
+
+.local-party-details {
+  margin: 20px 0;
+  border: 1px solid #39413b;
+  border-radius: 8px;
+  padding: 14px;
+  background: #1d221f;
+}
+
+.local-party-details > summary {
+  color: var(--accent);
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.local-party-details[open] > summary {
+  margin-bottom: 18px;
 }
 
 .online-party-settings {
@@ -928,23 +944,12 @@ button:focus-visible {
     grid-template-columns: 1fr;
   }
 
-  .join-form,
   .invite-controls {
     align-items: stretch;
     flex-direction: column;
   }
 
-  .join-form {
-    display: grid;
-    grid-template-columns: 1fr;
-  }
-
-  .join-form > .field:first-child,
-  .join-form > button {
-    grid-column: 1;
-  }
-
-  .join-modifiers {
+  .join-stat-row {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 

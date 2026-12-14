@@ -23,38 +23,38 @@
       <section id="join-panel" class="panel join-panel" aria-labelledby="join-title" hidden>
         <p class="eyebrow">Join your party</p>
         <h2 id="join-title">Join the labyrinth</h2>
-        <p class="notice">Enter your character details. The DM will approve your request, and your actions will be enabled on that character’s turns.</p>
+        <p class="notice">Enter your character name, ability modifiers, and initiative. Enter your modifier values (such as +2 or -1), not your ability scores (such as 14). The DM will approve your request, and your actions will be enabled on that character’s turns.</p>
         <form id="join-form" class="join-form">
           <label class="field">
             <span>Character name</span>
             <input id="join-name" type="text" maxlength="40" autocomplete="off" required>
           </label>
-          <div class="join-modifiers" aria-label="Ability modifiers">
+          <div class="join-stat-row" aria-label="Ability modifiers and initiative">
             <label class="modifier-field">
-              <span>STR</span>
+              <span>STR mod</span>
               <input name="join-str" type="number" min="-10" max="20" step="1" value="0" aria-label="STR modifier">
             </label>
             <label class="modifier-field">
-              <span>DEX</span>
+              <span>DEX mod</span>
               <input name="join-dex" type="number" min="-10" max="20" step="1" value="0" aria-label="DEX modifier">
             </label>
             <label class="modifier-field">
-              <span>INT</span>
+              <span>INT mod</span>
               <input name="join-int" type="number" min="-10" max="20" step="1" value="0" aria-label="INT modifier">
             </label>
             <label class="modifier-field">
-              <span>WIS</span>
+              <span>WIS mod</span>
               <input name="join-wis" type="number" min="-10" max="20" step="1" value="0" aria-label="WIS modifier">
             </label>
             <label class="modifier-field">
-              <span>CHA</span>
+              <span>CHA mod</span>
               <input name="join-cha" type="number" min="-10" max="20" step="1" value="0" aria-label="CHA modifier">
             </label>
+            <label class="modifier-field join-initiative-field">
+              <span>Initiative</span>
+              <input id="join-initiative" type="number" min="-50" max="100" step="1" value="0" required>
+            </label>
           </div>
-          <label class="field join-initiative-field">
-            <span>Initiative total</span>
-            <input id="join-initiative" type="number" min="-50" max="100" step="1" value="0" required>
-          </label>
           <button class="button button-primary" type="submit">Join game</button>
         </form>
         <p id="online-status-join" class="online-status" role="status" aria-live="polite"></p>
@@ -96,17 +96,20 @@
               <input id="online-party-size" type="number" min="2" max="12" step="1" value="2">
             </label>
           </section>
-          <div class="players-heading">
-            <div>
-              <h3>Party members</h3>
-              <p>Enter names and modifiers here for local games. Online players provide these details when they join.</p>
+          <details id="local-party-details" class="local-party-details">
+            <summary>Local party setup</summary>
+            <div class="players-heading">
+              <div>
+                <h3>Party members</h3>
+                <p>Enter each character’s name, ability modifiers (not ability scores), and initiative for local games.</p>
+              </div>
+              <div class="player-controls">
+                <span id="player-count" class="player-count" aria-live="polite">1 player configured</span>
+                <button class="button button-secondary" id="add-player" type="button">Add player</button>
+              </div>
             </div>
-            <div class="player-controls">
-              <span id="player-count" class="player-count" aria-live="polite">1 player configured</span>
-              <button class="button button-secondary" id="add-player" type="button">Add player</button>
-            </div>
-          </div>
-          <div id="players" class="players-list" aria-live="polite"></div>
+            <div id="players" class="players-list" aria-live="polite"></div>
+          </details>
           <div class="action-settings">
             <div>
               <h3>Action availability</h3>

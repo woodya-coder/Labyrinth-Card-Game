@@ -347,6 +347,7 @@ function showInviteLink(roomId) {
 async function startMaze(event) {
   event.preventDefault();
   const wantsOnline = event.submitter?.dataset.mode === "online";
+  document.querySelector("#local-party-details").open = !wantsOnline;
   const dcInput = document.querySelector("#maze-dc");
   const pathGoalInput = document.querySelector("#victory-paths");
   const partySizeInput = document.querySelector("#online-party-size");
