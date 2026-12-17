@@ -66,7 +66,8 @@ const abilityFields = [
   ["dex", "DEX"],
   ["int", "INT"],
   ["wis", "WIS"],
-  ["cha", "CHA"]
+  ["cha", "CHA"],
+  ["con", "CON"]
 ];
 
 const playersElement = document.querySelector("#players");

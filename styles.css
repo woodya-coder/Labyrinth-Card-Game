@@ -162,7 +162,7 @@ h3 {
 
 .join-stat-row {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -919,6 +919,10 @@ button:focus-visible {
 
   .modifier-field {
     font-size: 0.78rem;
+  }
+
+  .join-stat-row {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .action-card {
