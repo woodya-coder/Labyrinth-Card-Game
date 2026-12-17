@@ -478,6 +478,22 @@ button:focus-visible {
 .turn-panel {
   margin-bottom: 16px;
   border-left: 3px solid var(--accent);
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+.turn-panel.player-turn {
+  border-color: #cf7770;
+  background: #382522;
+}
+
+.turn-panel.action-success {
+  border-color: #74b985;
+  background: #263d2d;
+}
+
+.turn-panel.action-failure {
+  border-color: #d7b653;
+  background: #41391f;
 }
 
 .turn-topline,
@@ -504,6 +520,19 @@ button:focus-visible {
   margin: 12px 0;
   color: #d3dad3;
   line-height: 1.5;
+}
+
+.action-result {
+  margin: 12px 0;
+  font-weight: 700;
+}
+
+.action-result.success {
+  color: #a7e2b2;
+}
+
+.action-result.failure {
+  color: #f0d477;
 }
 
 .phase-tools {

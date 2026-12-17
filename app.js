@@ -445,6 +445,7 @@ async function startMaze(event) {
     usedActions: new Set(),
     phase: wantsOnline ? "lobby" : "action",
     turnActionUsed: false,
+    actionResult: null,
     pendingTrap: null,
     pendingCards: [],
     selectedRiverIds: new Set(),
@@ -530,6 +531,7 @@ function getPublicGameState() {
     selectedActions: [...selectedActions],
     phase: game.phase,
     turnActionUsed: game.turnActionUsed,
+    actionResult: game.actionResult,
     pendingTrap: game.pendingTrap,
     pendingCards: game.pendingCards,
     selectedRiverIds: [...game.selectedRiverIds],
@@ -729,6 +731,7 @@ function startOnlineGame() {
   game.usedActions = new Set();
   game.phase = "action";
   game.turnActionUsed = false;
+  game.actionResult = null;
   game.pendingTrap = null;
   game.pendingCards = [];
   game.selectedRiverIds = new Set();
@@ -910,8 +913,21 @@ function renderSummary() {
 function renderTurn() {
   const heading = document.querySelector("#turn-heading");
   const instructions = document.querySelector("#phase-instructions");
+  const actionResult = document.querySelector("#action-result");
   const tools = document.querySelector("#phase-tools");
+  const turnPanel = document.querySelector(".turn-panel");
   tools.replaceChildren();
+  const isPlayerTurn = game.phase !== "lobby"
+    && (isOnlineGuest() ? isGuestTurn() : !isOnlineHost());
+  turnPanel.classList.toggle("player-turn", isPlayerTurn);
+  turnPanel.classList.toggle("action-success", game.actionResult?.success === true);
+  turnPanel.classList.toggle("action-failure", game.actionResult?.success === false);
+  actionResult.hidden = !game.actionResult;
+  actionResult.classList.toggle("success", game.actionResult?.success === true);
+  actionResult.classList.toggle("failure", game.actionResult?.success === false);
+  actionResult.textContent = game.actionResult
+    ? `Action ${game.actionResult.success ? "passed" : "failed"}: ${game.actionResult.actionName} (${game.actionResult.total} vs DC ${game.actionResult.dc}).`
+    : "";
 
   if (game.finished) {
     heading.textContent = "Maze complete";
@@ -1246,9 +1262,7 @@ function renderActions() {
       button.className = "button button-secondary";
       button.textContent = `Roll ${action.ability.toUpperCase()} check`;
       const actionPhase = game.phase === "action" && !game.turnActionUsed;
-      const requirementsMet = action.name !== "Boost Moral (CHA)"
-        || game.river.some((riverCard) => riverCard.type === "deadEnd" && riverCard.faceUp);
-      button.disabled = !isAvailable || isUsed || !actionPhase || !requirementsMet || !isGuestTurn();
+      button.disabled = !isAvailable || isUsed || !actionPhase || !isGuestTurn();
       button.addEventListener("click", () => isOnlineGuest()
         ? sendPlayerCommand({ type: "action", name: action.name })
         : attemptAction(action));
@@ -1295,6 +1309,12 @@ function attemptAction(action) {
   const modifier = player.modifiers[action.ability];
   const total = roll + modifier;
   const success = total >= game.dc;
+  game.actionResult = {
+    actionName: action.name,
+    success,
+    total,
+    dc: game.dc
+  };
   logEvent(`${player.name} rolls ${roll}${modifier >= 0 ? "+" : ""}${modifier} = ${total} for ${action.name} against DC ${game.dc}: ${success ? "success" : "failure"}. The action is now used.`);
   if (!success) {
     game.phase = "choose";
@@ -1528,6 +1548,7 @@ function finishTurn() {
   game.carefulRiverIds.clear();
   game.selectedRiverIds.clear();
   game.turnActionUsed = false;
+  game.actionResult = null;
   game.playerIndex += 1;
   if (game.playerIndex >= game.players.length) {
     game.playerIndex = 0;
